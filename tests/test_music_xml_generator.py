@@ -452,6 +452,33 @@ barline . . . . ."""
             else:
                 self.assertGreaterEqual(v, 5)
 
+    def test_a_lone_short_rest_is_a_measure_rest(self) -> None:
+        # The model reads the whole rest of a silent 4/4 measure as a dotted half rest
+        silent_measure = """clef_G2 _ _ _ _ upper
+timeSignature/4 . . . . .
+note_1 G4 _ _ _ upper
+barline . . . . .
+note_2 G4 _ _ _ upper
+note_2 A4 _ _ _ upper
+barline . . . . .
+rest_2. _ _ _ _ upper
+barline . . . . .
+rest_4 _ _ _ _ upper
+rest_4 _ _ _ _ upper
+barline . . . . .
+note_1 G4 _ _ _ upper
+barline . . . . ."""
+        tokens = read_token_lines(silent_measure.splitlines())
+        xml = generate_xml(XmlGeneratorArguments(), [tokens], "")
+        measures = xml.findall("part/measure")[1:]
+        self.assertEqual(len(measures), 4)
+        self.assertEqual(xml.findtext("part/measure/attributes/time/beats"), "4")
+        rest = measures[1].find("note/rest")
+        assert rest is not None
+        self.assertEqual(rest.get("measure"), "yes")
+        # Several rests are left as they are
+        self.assertEqual(len(measures[2].findall("note/rest")), 2)
+        self.assertIsNone(measures[2].find("note/rest[@measure='yes']"))
     def test_lower_staff_is_hidden_on_systems_without_it(self) -> None:
         # A lead sheet whose second system adds a piano part
         lead_sheet_then_piano = """clef_G2 _ _ _ _ upper

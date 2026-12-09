@@ -252,17 +252,27 @@ class PartBuilder:
         )
 
     def mark_whole_measure_rests(self) -> None:
-        """A whole rest alone in its staff fills the measure in any meter, e.g. 9/8."""
+        """
+        A whole rest alone in its staff fills the measure in any meter, e.g. 9/8.
+        On a single staff, so does any lone rest shorter than the measure: the model
+        reads the whole rest of a silent 4/4 measure as a dotted half rest. Several
+        rests are left as they are (rhythm slashes, which aren't in the vocabulary,
+        come out as a few rests).
+        """
+        length = self.divisions(self.nominator)
         for staff in {n.staff for n in self.measure.notes()}:
             notes = [n for n in self.measure.notes() if n.staff == staff and not n.is_grace]
             if len(notes) != 1:
                 continue
             rest = notes[0]
             is_whole_rest = rest.is_rest and rest.type == "whole" and rest.dots == 0
-            if is_whole_rest and rest.time_modification is None:
+            is_short_rest = (
+                not self.part.has_two_staves and rest.is_rest and (rest.duration or 0) < length
+            )
+            if (is_whole_rest or is_short_rest) and rest.time_modification is None:
                 rest.is_measure_rest = True
                 rest.start = 0
-                rest.duration = self.divisions(self.nominator)
+                rest.duration = length
 
     def add_measure_rests(self, measure: m.Measure) -> None:
         for staff in (1, 2) if self.part.has_two_staves else (1,):
