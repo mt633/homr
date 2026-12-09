@@ -288,6 +288,10 @@ def _slots_in_layout(row: tuple[bool, ...], layout: tuple[bool, ...]) -> tuple[i
             layout[slot] == is_grandstaff for slot, is_grandstaff in zip(slots, row, strict=True)
         )
     ]
+    if len(matches) > 1 and len(row) == 1:
+        # A lone staff continues the topmost part it fits, e.g. the melody of a lead
+        # sheet whose later systems add a second voice below it
+        return matches[0]
     return matches[0] if len(matches) == 1 else None
 
 

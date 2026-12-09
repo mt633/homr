@@ -301,11 +301,18 @@ class TestStaffParsing(unittest.TestCase):
 
         self.assertEqual([(0, 1), (1,)], _assign_parts([voice_and_piano, piano]))
 
-    def test_assign_parts_ambiguous(self) -> None:
-        # Two voices, a system with one of them doesn't tell which one
+    def test_assign_parts_lone_staff_continues_the_top_part(self) -> None:
+        # A lead sheet whose later systems add a second voice below the melody
         two_voices = MultiStaff([make_staff(0), make_staff(1)], [])
 
-        self.assertIsNone(_assign_parts([two_voices, make_row(3)]))
+        self.assertEqual([(0,), (0, 1)], _assign_parts([make_row(3), two_voices]))
+
+    def test_assign_parts_ambiguous(self) -> None:
+        # Three voices, a system with two of them doesn't tell which ones
+        three_voices = MultiStaff([make_staff(0), make_staff(1), make_staff(2)], [])
+        two_voices = MultiStaff([make_staff(4), make_staff(5)], [])
+
+        self.assertIsNone(_assign_parts([three_voices, two_voices]))
 
     def test_measure_rests_like(self) -> None:
         symbols = [
