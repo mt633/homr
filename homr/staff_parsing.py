@@ -11,6 +11,7 @@ from homr.model import MultiStaff, Staff
 from homr.note_head_snapping import snap_to_note_heads
 from homr.number_recognition import read_numbers
 from homr.point_mapping import PointMapping, chain, identity, undo_crop, undo_resize
+from homr.rest_placement import find_bar_lines, place_lone_rests
 from homr.simple_logging import eprint
 from homr.staff_dewarping import StaffDewarping, dewarp_staff_image
 from homr.staff_parsing_tromr import parse_staff_tromr
@@ -249,6 +250,13 @@ def parse_staff_image(
         result,
         [staff_to_page(center) if center is not None else None for center in centers],
         [note.center for note in staff.get_notes()],
+        staff.average_unit_size,
+    )
+    page_points = place_lone_rests(
+        result,
+        page_points,
+        find_bar_lines(image, staff),
+        staff.min_x,
         staff.average_unit_size,
     )
     for symbol, point in zip(result, page_points, strict=True):
