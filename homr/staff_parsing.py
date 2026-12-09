@@ -6,6 +6,7 @@ import numpy as np
 
 from homr import constants
 from homr.debug import Debug
+from homr.dot_repair import remove_dots_not_printed
 from homr.image_utils import crop_image_and_return_new_top
 from homr.model import MultiStaff, Staff
 from homr.note_head_snapping import snap_to_note_heads
@@ -367,7 +368,7 @@ def _measure_rests_like(
 
 
 def _clean_up_voice(symbols: list[EncodedSymbol]) -> list[EncodedSymbol]:
-    return restore_unmarked_triplets(remove_duplicated_symbols(symbols))
+    return remove_dots_not_printed(restore_unmarked_triplets(remove_duplicated_symbols(symbols)))
 
 
 def parse_staffs(
