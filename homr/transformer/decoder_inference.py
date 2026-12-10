@@ -52,8 +52,19 @@ class ScoreDecoder:
         self,
         start_tokens: NDArray,
         nonote_tokens: NDArray,
+        key_signature: int | None = None,
         **kwargs: Any,
     ) -> list[EncodedSymbol]:
+        """
+        Decodes the staff greedily. With key_signature, the key signature the staff
+        starts with is read as that key: the decoder reads the rest of the staff in it.
+        """
+        forced_key = (
+            self.config.rhythm_vocab[f"keySignature_{key_signature}"]
+            if key_signature is not None
+            else None
+        )
+        music_started = False
         num_dims = len(start_tokens.shape)
 
         if num_dims == 1:
@@ -116,7 +127,13 @@ class ScoreDecoder:
             slursp = outputs[5].numpy()
             attention = outputs[6].numpy()
 
-            rhythm_sample = np.array([[rhythmsp[:, -1, :].argmax()]])
+            rhythm_logits = rhythmsp[0, -1, :].astype(np.float64)
+            rhythm_sample = np.array([[rhythm_logits.argmax()]])
+            rhythm_probabilities = _likely(rhythm_logits, self.inv_rhythm_vocab)
+            chosen = self.inv_rhythm_vocab[int(rhythm_sample[0][0])]
+            if forced_key is not None and not music_started and chosen.startswith("keySignature"):
+                rhythm_sample = np.array([[forced_key]])
+            music_started = music_started or chosen.startswith(("note", "rest"))
             pitch_sample = np.array([[pitchsp[:, -1, :].argmax()]])
             lift_sample = np.array([[liftsp[:, -1, :].argmax()]])
             articulation_sample = np.array([[articulationsp[:, -1, :].argmax()]])
@@ -142,6 +159,7 @@ class ScoreDecoder:
                 position=position_token[0],
                 coordinates=attention,
             )
+            symbol.rhythm_probabilities = rhythm_probabilities
             symbols.append(symbol)
 
             out_lift = np.concatenate((out_lift, lift_sample), axis=-1)
@@ -178,6 +196,21 @@ class ScoreDecoder:
             input_names.append(f"cache_in{i}")
             output_names.append(f"cache_out{i}")
         return cache, input_names, output_names
+
+
+# Rhythm tokens less likely than this are left out of a symbol's probabilities
+LIKELY = 0.005
+
+
+def _likely(logits: NDArray, vocab: dict[int, str]) -> dict[str, float]:
+    """The likely rhythm tokens and their probabilities, from the decoder's logits."""
+    probabilities = np.exp(logits - logits.max())
+    probabilities /= probabilities.sum()
+    return {
+        vocab[int(index)]: float(probabilities[index])
+        for index in np.nonzero(probabilities >= LIKELY)[0]
+        if int(index) in vocab
+    }
 
 
 def detokenize(tokens: NDArray, vocab: dict[int, str]) -> list[str]:

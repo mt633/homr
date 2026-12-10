@@ -27,9 +27,10 @@ class Staff2Score:
                 "Failed to find tokenizer config" + self.config.filepaths.rhythmtokenizer
             )  # noqa: E501
 
-    def predict(self, image: NDArray) -> list[EncodedSymbol]:
+    def predict(self, image: NDArray, key_signature: int | None = None) -> list[EncodedSymbol]:
         """
-        Inference an image (NDArray) using Tromr.
+        Inference an image (NDArray) using Tromr. With key_signature, the staff's
+        key signature is read as that key (see ScoreDecoder.generate).
         """
         x = _transform(image=image)
 
@@ -52,6 +53,7 @@ class Staff2Score:
         out = self.decoder.generate(
             start_token,
             nonote_token,
+            key_signature=key_signature,
             seq_len=self.config.max_seq_len,
             eos_token=self.config.eos_token,
             context=context,

@@ -8,6 +8,7 @@ from homr import constants
 from homr.debug import Debug
 from homr.dot_repair import remove_dots_not_printed
 from homr.image_utils import crop_image_and_return_new_top
+from homr.key_signatures import settle_key_signatures
 from homr.model import MultiStaff, Staff
 from homr.note_head_snapping import snap_to_note_heads
 from homr.number_recognition import read_numbers
@@ -239,12 +240,18 @@ def parse_staff_image(
     regions: StaffRegions,
     config: Config,
     page_to_input_image: PointMapping = identity,
+    key_signature: int | None = None,
 ) -> list[EncodedSymbol]:
     staff_image, transformed_staff, staff_to_page = prepare_staff_image(
         debug, index, staff, image, regions=regions
     )
     eprint("Running TrOmr inference on staff image", index)
-    result = parse_staff_tromr(staff_image=staff_image, staff=transformed_staff, config=config)
+    result = parse_staff_tromr(
+        staff_image=staff_image,
+        staff=transformed_staff,
+        config=config,
+        key_signature=key_signature,
+    )
     result = read_numbers(staff_image, result, transformed_staff)
     centers = [_get_symbol_center(symbol) for symbol in result]
     page_points = snap_to_note_heads(
@@ -403,6 +410,8 @@ def parse_staffs(
     layout = next(_layout(row) for row in staffs if len(row.staffs) == number_of_voices)
     i = 0
     results: dict[tuple[int, int], list[EncodedSymbol]] = {}
+    # The index of each staff read and the staff, to read it again
+    parsed: dict[tuple[int, int], tuple[int, Staff]] = {}
     regions = StaffRegions(staffs)
     for voice in range(number_of_voices):
         for staff_index, row in enumerate(staffs):
@@ -421,6 +430,14 @@ def parse_staffs(
                 eprint("Skipping empty staff", i - 1)
                 continue
             results[(staff_index, voice)] = result_staff
+            parsed[(staff_index, voice)] = (i - 1, staff)
+
+    for key, fifths in settle_key_signatures(results).items():
+        index, staff = parsed[key]
+        eprint("Reading staff", index, "again with the key signature", fifths)
+        results[key] = parse_staff_image(
+            debug, index, staff, image, regions, config, page_to_input_image, fifths
+        )
 
     voices = []
     for voice in range(number_of_voices):

@@ -462,6 +462,9 @@ class EncodedSymbol:
         self.coordinates = coordinates
         # The coordinates mapped back to the image which was given to homr as input
         self.image_coordinates: tuple[float, float] | None = None
+        # How likely the decoder found each rhythm token it could have chosen here
+        # (the likely ones only), if the symbol comes from the decoder
+        self.rhythm_probabilities: dict[str, float] = {}
         self._duration: SymbolDuration | None = None
 
     def is_tuplet(self) -> bool:
